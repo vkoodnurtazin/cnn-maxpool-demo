@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тренажёр «Свёртка и MaxPooling»</title>
+<style>
+  :root {
+    --bg: #f7f7fb; --card: #ffffff; --ink: #1d1d28; --muted: #6b6b7b;
+    --accent: #3b5bdb; --ok: #2b8a3e; --bad: #c92a2a; --border: #d9d9e3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg);
+    color: var(--ink); line-height: 1.45;
+  }
+  header { background: var(--accent); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; opacity: .9; font-size: 14px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+  section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+  }
+  h2 { margin: 0 0 6px; font-size: 18px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .block { display: flex; flex-direction: column; gap: 6px; }
+  .label { font-size: 13px; color: var(--muted); font-weight: 600; }
+  button {
+    font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 6px;
+    border: 1px solid var(--accent); background: #fff; color: var(--accent); cursor: pointer;
+  }
+  button:hover { background: #eef2ff; }
+  button.primary { background: var(--accent); color: #fff; }
+  button.primary:hover { background: #2f4ac0; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  table.grid { border-collapse: collapse; }
+  table.grid td {
+    width: 38px; height: 38px; text-align: center; font-size: 13px;
+    border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+  }
+  table.grid td.click { cursor: pointer; user-select: none; }
+  table.grid td.click:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+  table.grid td.on { background: #343a40; color: #fff; }
+  table.grid td.pos { background: #d3f9d8; }
+  table.grid td.neg { background: #ffe3e3; }
+  table.grid td.mx { outline: 3px solid #f08c00; outline-offset: -3px; background: #fff3bf; font-weight: 700; }
+  table.grid.small td { width: 50px; height: 44px; }
+
+  .kernel-inputs { display: grid; grid-template-columns: repeat(3, 62px); gap: 6px; }
+  .kernel-inputs input {
+    width: 62px; height: 40px; text-align: center; font-size: 15px; border: 1px solid var(--border);
+    border-radius: 6px; font-family: inherit;
+  }
+  .formula {
+    font-family: Consolas, monospace; background: #f1f3f9; padding: 8px 10px;
+    border-radius: 6px; font-size: 14px; margin-top: 8px;
+  }
+  .steps { display: grid; gap: 18px; }
+  .arrow { font-size: 14px; color: var(--muted); padding-top: 60px; }
+
+  .quiz .q { margin: 12px 0; }
+  .quiz .q p { margin: 0 0 6px; font-weight: 600; }
+  .quiz label { display: block; padding: 3px 0; cursor: pointer; font-size: 15px; }
+  .feedback { margin-top: 6px; font-size: 14px; font-weight: 600; }
+  .feedback.ok { color: var(--ok); }
+  .feedback.bad { color: var(--bad); }
+  .score { font-size: 16px; font-weight: 700; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Тренажёр «Свёртка и MaxPooling»</h1>
+  <p>Интерактивная демонстрация: как ядро свёртки выделяет признаки, как строится карта признаков и как работает MaxPooling</p>
+</header>
+
+<main>
+
+<section>
+  <h2>1. Входное изображение 8×8</h2>
+  <p class="hint">Нажимайте на клетки, чтобы включить или выключить пиксель (1 — чёрный, 0 — белый), или выберите готовый пример.</p>
+  <div class="row">
+    <div class="block">
+      <div class="btns">
+        <button data-img="house">Дом</button>
+        <button data-img="vline">Вертикальная линия</button>
+        <button data-img="diag">Диагональ</button>
+        <button data-img="clear">Очистить</button>
+      </div>
+      <table class="grid" id="inputGrid"></table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. Ядро свёртки 3×3</h2>
+  <p class="hint">Введите значения ядра вручную или выберите готовое ядро.</p>
+  <div class="row">
+    <div class="block">
+      <div class="kernel-inputs" id="kernelInputs"></div>
+    </div>
+    <div class="block">
+      <div class="btns">
+        <button data-k="vert">Вертикальные границы</button>
+        <button data-k="horiz">Горизонтальные границы</button>
+        <button data-k="blur">Размытие</button>
+        <button data-k="sharp">Резкость</button>
+      </div>
+      <div class="formula">
+        Свёртка без padding, шаг 1: выход 6×6, так как 8 − 3 + 1 = 6<br>
+        Каждое значение = сумма поэлементных произведений ядра и окна 3×3.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. Карта признаков 6×6 после ReLU</h2>
+  <p class="hint">Свёртка даёт и положительные, и отрицательные значения. ReLU заменяет все отрицательные значения нулём: ReLU(x) = max(0, x).</p>
+  <div class="row">
+    <div class="block">
+      <span class="label">Результат свёртки (до ReLU)</span>
+      <table class="grid small" id="convGrid"></table>
+    </div>
+    <div class="arrow">→ ReLU →</div>
+    <div class="block">
+      <span class="label">Карта признаков (после ReLU)</span>
+      <table class="grid small" id="reluGrid"></table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>4. MaxPooling 2×2 со шагом 2 → 3×3</h2>
+  <p class="hint">Из каждого блока 2×2 берётся максимум. Карта 6×6 превращается в 3×3, потому что 6 / 2 = 3. Выделенная клетка показывает блок, из которого взят максимум.</p>
+  <div class="row">
+    <div class="block">
+      <span class="label">Карта признаков 6×6 (блоки 2×2)</span>
+      <table class="grid small" id="poolSrcGrid"></table>
+    </div>
+    <div class="arrow">→ MaxPool →</div>
+    <div class="block">
+      <span class="label">Результат 3×3</span>
+      <table class="grid" id="poolGrid"></table>
+    </div>
+  </div>
+</section>
+
+<section class="quiz">
+  <h2>5. Мини-тест</h2>
+  <p class="hint">Ответьте на три вопроса. Проверка выполняется сразу после выбора ответа.</p>
+  <div id="quizBody"></div>
+  <div class="btns"><button class="primary" id="checkBtn">Проверить</button> <button id="resetQuizBtn">Сбросить</button></div>
+  <div class="score" id="score"></div>
+</section>
+
+</main>
+
+<script>
+(function () {
+  // ---------- Данные ----------
+  const IMAGES = {
+    house: [
+      "00011000",
+      "00111100",
+      "01111110",
+      "11111111",
+      "01100110",
+      "01100110",
+      "01100110",
+      "01111110"
+    ],
+    vline: [
+      "00011000",
+      "00011000",
+      "00011000",
+      "00011000",
+      "00011000",
+      "00011000",
+      "00011000",
+      "00011000"
+    ],
+    diag: [
+      "10000000",
+      "01000000",
+      "00100000",
+      "00010000",
+      "00001000",
+      "00000100",
+      "00000010",
+      "00000001"
+    ],
+    clear: Array(8).fill("00000000")
+  };
+
+  const KERNELS = {
+    vert:  [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]],
+    horiz: [[-1, -1, -1], [0, 0, 0], [1, 1, 1]],
+    blur:  [[1/9, 1/9, 1/9], [1/9, 1/9, 1/9], [1/9, 1/9, 1/9]],
+    sharp: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]]
+  };
+
+  let img = [];            // 8x8, значения 0 или 1
+  let kernel = [];         // 3x3 числа
+  let quizChoice = [null, null, null];
+
+  // ---------- Утилиты ----------
+  function fmt(x) {
+    if (Math.abs(x) < 1e-9) return "0";
+    return Number.isInteger(x) ? String(x) : x.toFixed(2);
+  }
+
+  function buildTable(el, matrix, opts) {
+    opts = opts || {};
+    let html = "";
+    for (let i = 0; i < matrix.length; i++) {
+      html += "<tr>";
+      for (let j = 0; j < matrix[i].length; j++) {
+        const v = matrix[i][j];
+        let cls = opts.cellClass ? opts.cellClass(i, j, v) : "";
+        const attrs = opts.clickable ? ` data-r="${i}" data-c="${j}"` : "";
+        html += `<td class="${cls}"${attrs}>${opts.fmt ? opts.fmt(v) : v}</td>`;
+      }
+      html += "</tr>";
+    }
+    el.innerHTML = html;
+  }
+
+  function loadImage(name) {
+    img = IMAGES[name].map(row => row.split("").map(Number));
+    render();
+  }
+
+  // ---------- Вычисления ----------
+  function convolve(input, k) {
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      const row = [];
+      for (let j = 0; j < 6; j++) {
+        let s = 0;
+        for (let a = 0; a < 3; a++)
+          for (let b = 0; b < 3; b++)
+            s += input[i + a][j + b] * k[a][b];
+        row.push(s);
+      }
+      out.push(row);
+    }
+    return out;
+  }
+
+  function relu(m) {
+    return m.map(row => row.map(x => Math.max(0, x)));
+  }
+
+  function maxPool(m) {
+    const out = [];
+    const argmax = [];
+    for (let i = 0; i < 3; i++) {
+      const row = [], arow = [];
+      for (let j = 0; j < 3; j++) {
+        let best = -Infinity, bi = 0, bj = 0;
+        for (let a = 0; a < 2; a++)
+          for (let b = 0; b < 2; b++) {
+            const v = m[2 * i + a][2 * j + b];
+            if (v > best) { best = v; bi = 2 * i + a; bj = 2 * j + b; }
+          }
+        row.push(best);
+        arow.push([bi, bj]);
+      }
+      out.push(row);
+      argmax.push(arow);
+    }
+    return { out, argmax };
+  }
+
+  // ---------- Отрисовка ----------
+  let lastFeature = null;
+  let lastPool = null;
+
+  function render() {
+    buildTable(document.getElementById("inputGrid"), img, {
+      clickable: true,
+      cellClass: (i, j, v) => "click" + (v ? " on" : ""),
+      fmt: v => v
+    });
+
+    const conv = convolve(img, kernel);
+    const relu_ = relu(conv);
+    const pooled = maxPool(relu_);
+    lastFeature = relu_;
+    lastPool = pooled;
+
+    buildTable(document.getElementById("convGrid"), conv, {
+      cellClass: (i, j, v) => v > 0 ? "pos" : (v < 0 ? "neg" : ""),
+      fmt: fmt
+    });
+    buildTable(document.getElementById("reluGrid"), relu_, {
+      cellClass: (i, j, v) => v > 0 ? "pos" : "",
+      fmt: fmt
+    });
+
+    // таблица блоков MaxPool с выделением максимума
+    const mx = pooled.argmax;
+    const marked = new Set();
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++)
+        marked.add(mx[i][j][0] + "," + mx[i][j][1]);
+    buildTable(document.getElementById("poolSrcGrid"), relu_, {
+      cellClass: (i, j, v) => marked.has(i + "," + j) ? "mx" : (v > 0 ? "pos" : ""),
+      fmt: fmt
+    });
+    buildTable(document.getElementById("poolGrid"), pooled.out, {
+      cellClass: (i, j, v) => v > 0 ? "pos" : "",
+      fmt: fmt
+    });
+
+    buildKernelInputs();
+  }
+
+  function buildKernelInputs() {
+    const el = document.getElementById("kernelInputs");
+    if (el.dataset.built === "1") {
+      // обновляем значения только если ядро изменили кнопкой
+      return;
+    }
+    let html = "";
+    for (let a = 0; a < 3; a++)
+      for (let b = 0; b < 3; b++)
+        html += `<input type="text" inputmode="decimal" data-ka="${a}" data-kb="${b}" value="${fmt(kernel[a][b])}">`;
+    el.innerHTML = html;
+    el.dataset.built = "1";
+  }
+
+  function setKernel(k) {
+    kernel = k.map(r => r.slice());
+    const el = document.getElementById("kernelInputs");
+    el.querySelectorAll("input").forEach(inp => {
+      const a = +inp.dataset.ka, b = +inp.dataset.kb;
+      inp.value = fmt(kernel[a][b]);
+    });
+    render();
+  }
+
+  // ---------- Обработчики ----------
+  document.getElementById("inputGrid").addEventListener("click", e => {
+    const td = e.target.closest("td.click");
+    if (!td) return;
+    const i = +td.dataset.r, j = +td.dataset.c;
+    img[i][j] = img[i][j] ? 0 : 1;
+    render();
+  });
+
+  document.querySelectorAll("button[data-img]").forEach(btn => {
+    btn.addEventListener("click", () => loadImage(btn.dataset.img));
+  });
+
+  document.querySelectorAll("button[data-k]").forEach(btn => {
+    btn.addEventListener("click", () => setKernel(KERNELS[btn.dataset.k]));
+  });
+
+  document.getElementById("kernelInputs").addEventListener("input", e => {
+    const inp = e.target;
+    if (!inp.dataset.ka) return;
+    const a = +inp.dataset.ka, b = +inp.dataset.kb;
+    const v = parseFloat(inp.value.replace(",", "."));
+    kernel[a][b] = isNaN(v) ? 0 : v;
+    render();
+  });
+
+  // ---------- Мини-тест ----------
+  const QUESTIONS = [
+    {
+      q: "1. Какой размер будет у карты признаков, если вход 8×8, ядро 3×3, padding нет, шаг 1?",
+      options: ["5×5", "6×6", "8×8"],
+      correct: 1,
+      explain: "8 − 3 + 1 = 6, поэтому карта признаков 6×6."
+    },
+    {
+      q: "2. Что делает ReLU с карты признаков?",
+      options: [
+        "Заменяет отрицательные значения нулём",
+        "Складывает соседние значения",
+        "Уменьшает размер карты в два раза"
+      ],
+      correct: 0,
+      explain: "ReLU(x) = max(0, x): все отрицательные значения становятся нулём."
+    },
+    {
+      q: "3. Какой размер получится после MaxPooling 2×2 со шагом 2, если на входе карта 6×6?",
+      options: ["2×2", "3×3", "6×6"],
+      correct: 1,
+      explain: "Каждый блок 2×2 даёт одно значение, поэтому 6 / 2 = 3, и результат 3×3."
+    }
+  ];
+
+  function buildQuiz() {
+    const body = document.getElementById("quizBody");
+    body.innerHTML = QUESTIONS.map((q, qi) => `
+      <div class="q" data-qi="${qi}">
+        <p>${q.q}</p>
+        ${q.options.map((opt, oi) => `
+          <label><input type="radio" name="q${qi}" value="${oi}"> ${opt}</label>
+        `).join("")}
+        <div class="feedback" id="fb${qi}"></div>
+      </div>
+    `).join("");
+    quizChoice = [null, null, null];
+    document.getElementById("score").textContent = "";
+  }
+
+  document.getElementById("quizBody").addEventListener("change", e => {
+    const inp = e.target;
+    if (inp.type !== "radio") return;
+    const qi = +inp.name.slice(1);
+    quizChoice[qi] = +inp.value;
+    checkQuestion(qi);
+  });
+
+  function checkQuestion(qi) {
+    const q = QUESTIONS[qi];
+    const fb = document.getElementById("fb" + qi);
+    if (quizChoice[qi] === null) { fb.textContent = ""; return; }
+    if (quizChoice[qi] === q.correct) {
+      fb.className = "feedback ok";
+      fb.textContent = "Верно. " + q.explain;
+    } else {
+      fb.className = "feedback bad";
+      fb.textContent = "Неверно. " + q.explain;
+    }
+  }
+
+  document.getElementById("checkBtn").addEventListener("click", () => {
+    let score = 0;
+    QUESTIONS.forEach((q, qi) => {
+      checkQuestion(qi);
+      if (quizChoice[qi] === q.correct) score++;
+    });
+    document.getElementById("score").textContent = `Результат: ${score} из ${QUESTIONS.length}`;
+  });
+
+  document.getElementById("resetQuizBtn").addEventListener("click", () => {
+    buildQuiz();
+    document.querySelectorAll("#quizBody .feedback").forEach(f => { f.textContent = ""; f.className = "feedback"; });
+  });
+
+  // ---------- Старт ----------
+  setKernel(KERNELS.vert);
+  loadImage("house");
+  buildQuiz();
+})();
+</script>
+</body>
+</html>
